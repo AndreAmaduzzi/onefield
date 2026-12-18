@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OneField: A Shared Embedding Space for NeRFs and 3D Gaussian Splatting</title>
+<meta name="claude:search" content="Research project page for OneField, an ICLR 2027 paper on an encoder that maps NeRFs and 3D Gaussian Splats into one embedding space. Visitors explore an interactive embedding-space schematic, see how each format is tokenized, browse cross-format retrieval and segmentation results, and copy the BibTeX. Clean academic layout on white with purple for NeRF and orange for 3DGS, like a conference paper website.">
+<meta name="description" content="OneField maps NeRFs and 3D Gaussian Splats into one shared embedding space: a head trained on one format works on the other, and a mixed gallery returns the same object first whichever format the query has.">
+<!-- TODO(links): set the final page URL in og:url and the absolute URL of og.png in og:image / twitter:image -->
+<meta property="og:type" content="website">
+<meta property="og:title" content="OneField: A Shared Embedding Space for NeRFs and 3D Gaussian Splatting">
+<meta property="og:description" content="One encoder space for both radiance-field formats. ICLR 2027.">
+<meta property="og:url" content="https://andreamaduzzi.github.io/onefield/">
+<meta property="og:image" content="https://andreamaduzzi.github.io/onefield/static/images/og.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://andreamaduzzi.github.io/onefield/static/images/og.png">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='11' fill='none' stroke='%23574a9e' stroke-width='4'/%3E%3Cellipse cx='16' cy='16' rx='6' ry='4' transform='rotate(-30 16 16)' fill='%23bf6516'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fira+Sans:wght@400;500;600;700&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&display=swap">
+<link rel="stylesheet" href="static/css/style.css">
+</head>
+<body>
+
+<header class="bar">
+  <div class="bar-in">
+    <a class="mark" href="#top" aria-label="OneField, back to top"><span class="one">One</span><span class="fld">Field</span></a>
+    <nav class="toc" aria-label="Sections">
+      <a href="#idea">Idea</a><a href="#method">Method</a><a href="#results">Results</a><a href="#dataset">Dataset</a><a href="#citation">Citation</a>
+    </nav>
+    <!-- TODO(links): arXiv + GitHub URLs (also in the hero buttons below) -->
+    <a class="btn sm" href="https://arxiv.org/abs/XXXX.XXXXX">Paper</a>
+    <a class="btn sm ghost" href="https://github.com/ORG/onefield">Code</a>
+  </div>
+</header>
+
+<main id="top">
+
+<section class="hero">
+  <div class="hero-text">
+    <p class="venue">ICLR 2027</p>
+    <h1><span class="one">One</span><span class="fld">Field</span></h1>
+    <p class="sub">A Shared Embedding Space for NeRFs and 3D&nbsp;Gaussian&nbsp;Splatting</p>
+    <!-- TODO(authors): the submission is anonymous. Replace with real names, links and affiliations; drop .note below. -->
+    <p class="authors">
+      <a href="#">First Author</a><sup>1</sup>,
+      <a href="#">Second Author</a><sup>1</sup>,
+      <a href="#">Third Author</a><sup>1,2</sup>,
+      <a href="#">Fourth Author</a><sup>1</sup>
+    </p>
+    <p class="affil"><sup>1</sup>University&nbsp;Name &nbsp; <sup>2</sup>Second&nbsp;Affiliation</p>
+    <p class="note">Placeholder authors: the submission is anonymous.</p>
+    <nav class="links" aria-label="Paper resources">
+      <a class="btn" href="https://arxiv.org/abs/XXXX.XXXXX"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 2h7l4 4v12H5z M12 2v4h4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>Paper</a>
+      <a class="btn" href="https://github.com/ORG/onefield"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7 5 2 10l5 5M13 5l5 5-5 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>Code</a>
+      <a class="btn ghost" href="https://openreview.net/forum?id=XXXXXXXX">OpenReview</a>
+      <a class="btn ghost" href="#dataset">Dataset</a>
+      <a class="btn ghost" href="#citation">BibTeX</a>
+    </nav>
+  </div>
+
+  <figure class="hero-fig">
+    <div class="seg" role="group" aria-label="Embedding space">
+      <button type="button" id="mode-sep" aria-pressed="false">Format-specific encoders</button>
+      <button type="button" id="mode-one" aria-pressed="true">OneField</button>
+    </div>
+    <div class="field-wrap">
+      <canvas id="field" role="img" aria-label="Schematic embedding space. With format-specific encoders, NeRFs and 3D Gaussian Splats sit in two unrelated spaces. With OneField, the NeRF and the 3DGS of each object land on the same point, grouped by category."></canvas>
+      <div id="field-tip" class="tip" hidden></div>
+      <p class="legend"><span class="k-nerf"></span>NeRF <span class="k-gs"></span>3DGS</p>
+    </div>
+    <figcaption>Each mark is one object. Format-specific encoders put NeRFs and 3DGS in unrelated spaces; OneField puts both formats of an object on the same point, so the 3DGS dot sits inside its NeRF ring. Hover a mark to find its twin. <span class="note">Schematic with synthetic points; the measured t-SNE is in the results.</span></figcaption>
+  </figure>
+</section>
+
+<section class="facts" aria-label="Results at a glance">
+  <div><b>88–90%</b><span>recall@1 when retrieving an object from a gallery that mixes both formats, 14–18 points above CLIP on rendered views</span></div>
+  <div><b>≤0.10</b><span>accuracy points lost when a classifier trained on one format is tested on the other</span></div>
+  <div><b>97.7%</b><span>of points get the same part label whether a NeRF-trained head reads the NeRF or the 3DGS</span></div>
+  <div><b>300k</b><span>objects in the first paired dataset of NeRFs and 3DGS, fitted to the same views</span></div>
+</section>
+
+<section class="sec" id="abstract">
+  <h2>Abstract</h2>
+  <div class="prose">
+    <p>Radiance fields are a data modality where an object is stored as a function of space. Recent encoders read that function directly to perform classification, retrieval, segmentation, and language-based tasks. A radiance field is commonly stored in one of two formats: Neural Radiance Fields (NeRFs) or 3D Gaussian Splatting (3DGS). These formats exhibit a different trade-off between memory footprint and rendering speed: NeRFs are memory-efficient but slow to render, whereas 3DGS enable fast rendering at a substantially higher memory cost. Existing encoders can process only one format, i.e., a model trained on NeRF weights does not read Gaussian primitives, and vice versa. Yet, the two formats can be trained on the same rendered views of an object. Thus, they differ in the representation used to model the object, not in the object they encode.</p>
+    <p><i>OneField</i> is an encoder that maps both formats into a common embedding space, aligned across formats by a contrastive objective, and with a shared decoder enforcing the object’s field reconstruction. In this space, the format of the input no longer matters: in classification, part segmentation, and language tasks, a head trained on one format transfers to the other one, with little to no performance degradation. <i>OneField</i> remains competitive with format-specific encoders in all tasks. In addition, it enables retrieval from a unified gallery containing both formats, a task that no format-specific encoder can do, and retrieves the correct object at 88–90% recall@1, 14–18 points above a CLIP baseline processing rendered views.</p>
+  </div>
+</section>
+
+<section class="sec" id="idea">
+  <h2>Two formats, one&nbsp;field</h2>
+  <div>
+    <div class="prose">
+      <p>A NeRF stores the field in the weights of a neural network: compact, continuous, slow to render. A 3D Gaussian Splat stores it as a set of anisotropic Gaussians, each with a position, covariance, opacity and colour: fast to render, heavy in memory. Encoders built for one cannot read the other, so datasets gathered in one format cannot supervise models for the other.</p>
+      <p>Fitted to the same images, a NeRF and a 3DGS are two parameterizations of the same field. OneField gives each format its own tokenizer and encoder, and trains both to land on the same embedding. Pick a neuron or a Gaussian to see what becomes a token.</p>
+    </div>
+
+    <div class="tok">
+      <div class="tok-card nerf">
+        <h3>NeRF: one token per neuron</h3>
+        <svg id="mlp" aria-label="MLP schematic: choose a neuron to see its token"></svg>
+        <div class="strip" id="nerf-strip" aria-live="polite"></div>
+        <p class="cap" id="nerf-cap"></p>
+      </div>
+      <div class="tok-card gs">
+        <h3>3DGS: one token per Gaussian</h3>
+        <svg id="splat" aria-label="Gaussian splat schematic: choose a Gaussian to see its token"></svg>
+        <div class="strip" id="gs-strip" aria-live="polite"></div>
+        <p class="cap" id="gs-cap"></p>
+      </div>
+    </div>
+    <p class="note">Schematic: the real NeRF MLP has three hidden layers of 64 neurons (208 tokens); a 3DGS has up to 5,000 Gaussians.</p>
+  </div>
+</section>
+
+<section class="sec" id="method">
+  <h2>Method</h2>
+  <div>
+    <figure class="wide">
+      <a href="static/images/method.webp" title="Open full size"><img src="static/images/method.webp" alt="OneField architecture: a NeRF encoder turns neuron tokens into an embedding with an attentive pooler, a 3DGS encoder does the same with per-Gaussian tokens through PointNet; alignment losses pull both into a shared latent space, a decoder reconstructs the field during training, and the embedding feeds retrieval, classification, segmentation and language tasks." width="1987" height="518"></a>
+      <figcaption>Format-specific encoders map the NeRF and the 3DGS of an object to a single token in a shared latent space. The decoder is used only during training.</figcaption>
+    </figure>
+
+    <div class="cols3">
+      <div>
+        <h3 class="c-nerf">NeRF encoder</h3>
+        <p>Each neuron becomes a token: the row of its incoming weights joined with the column of its outgoing weights, so the encoder works on the structure of the MLP rather than on arbitrary slices of it. A shared MLP with a layer embedding projects the 208 tokens, and an attentive pooler (three self-attention blocks and one cross-attention block) collapses them into one 1024-d vector.</p>
+      </div>
+      <div>
+        <h3 class="c-gs">3DGS encoder</h3>
+        <p>Each Gaussian becomes a 14-d token with the values the renderer actually uses: position, activated opacity and scale, a canonical unit quaternion and the base colour. The 45 view-dependent harmonics are dropped. A PointNet-style MLP embeds every primitive and a second attentive pooler gives the 3DGS embedding.</p>
+      </div>
+      <div>
+        <h3>One space, two objectives</h3>
+        <p>A SigLIP loss pulls the two formats of an object together and pushes other pairs apart. A cross-format VICReg term stops the formats from settling into two separate regions and keeps every dimension in use. A shared implicit decoder must rebuild the field from either embedding, without knowing which encoder produced it.</p>
+      </div>
+    </div>
+
+    <div class="ablate">
+      <img src="static/images/vicreg-ablation.webp" alt="Mean validation cosine over training epochs, with the full objective and without VICReg. Without VICReg, same-object similarity decays while same-format pairs drift together." width="598" height="677" loading="lazy">
+      <div class="prose">
+        <h3>Both alignment terms are needed</h3>
+        <p>Without VICReg, the model converges to two separate but aligned spaces: the cosine between the two embeddings of the same object falls from 0.89 to 0.42, and a NeRF ends up closer to an unrelated NeRF than to its own 3DGS.</p>
+        <p>Without the contrastive term, pairs stay aligned but neighbourhoods get crowded: validation recall@1 drops from 92.5% to 83.2%.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="sec" id="results">
+  <h2>Results</h2>
+  <div>
+
+    <article class="res" id="retrieval">
+      <h3>Retrieval: the format of the query stops mattering</h3>
+      <p class="prose">Each query is compared against 7,915 items that mix both formats. Switch the query from its NeRF to its 3DGS: rank 1 is always the same object in the other format, and the rest of the list barely moves.</p>
+
+      <div class="gal-ctl">
+        <div class="tabs" role="tablist" aria-label="Query object" id="gal-cats"></div>
+        <div class="seg" role="group" aria-label="Query format">
+          <button type="button" id="q-nerf" aria-pressed="true">Query as NeRF</button>
+          <button type="button" id="q-3dgs" aria-pressed="false">Query as 3DGS</button>
+        </div>
+      </div>
+      <div class="gallery" id="gallery"></div>
+      <p class="gal-key"><span class="f-same"></span>Same object, other format <span class="f-cat"></span>Same category <span class="f-diff"></span>Different category</p>
+
+      <h4>Recall@1 on the ShapeNet test split</h4>
+      <div class="bars" id="r1-bars"></div>
+      <details>
+        <summary>Full retrieval table (R@1, R@5, R@10)</summary>
+        <div class="scroll">
+          <table class="num">
+            <thead>
+              <tr><th rowspan="2">Method</th><th colspan="3">Other-format, NeRF query</th><th colspan="3">Other-format, 3DGS query</th><th colspan="3">Mixed, NeRF query</th><th colspan="3">Mixed, 3DGS query</th></tr>
+              <tr><th>R@1</th><th>R@5</th><th>R@10</th><th>R@1</th><th>R@5</th><th>R@10</th><th>R@1</th><th>R@5</th><th>R@10</th><th>R@1</th><th>R@5</th><th>R@10</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>CLIP</td><td>86.41</td><td>93.99</td><td>95.76</td><td>88.83</td><td>96.21</td><td>97.55</td><td>71.55</td><td>85.88</td><td>90.47</td><td>74.08</td><td>88.50</td><td>92.55</td></tr>
+              <tr class="ours"><td>OneField</td><td>92.29</td><td>99.19</td><td>99.72</td><td>91.61</td><td>98.76</td><td>99.44</td><td>89.69</td><td>98.08</td><td>99.19</td><td>87.87</td><td>97.60</td><td>98.76</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="cap">Recall@K in %, 3,958 test objects. CLIP: ViT-L/14 on 36 rendered views per object, mean-pooled. Format-specific encoders cannot do cross-format retrieval at all.</p>
+      </details>
+    </article>
+
+    <article class="res" id="classification">
+      <h3>Classification: train on one format, test on the other</h3>
+      <div class="split">
+        <div class="scroll">
+          <table class="num cls">
+            <thead><tr><th>Method</th><th>Head trained on</th><th>Tested on NeRF</th><th>Tested on 3DGS</th></tr></thead>
+            <tbody>
+              <tr><td>nf2vec</td><td>NeRF</td><td>91.64</td><td>—</td></tr>
+              <tr><td>ShapeSplat-GMAE</td><td>3DGS</td><td>—</td><td>91.03</td></tr>
+              <tr><td>UniGS</td><td>3DGS</td><td>—</td><td><b>95.38</b></td></tr>
+              <tr class="ours"><td>OneField</td><td>NeRF</td><td><b>93.56</b></td><td class="x">93.48</td></tr>
+              <tr class="ours"><td>OneField</td><td>3DGS</td><td class="x"><b>93.56</b></td><td>93.66</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="prose">
+          <p>Accuracy (%) on the 13 ShapeNet classes. Shaded cells test a head on the format it never saw: it loses 0.08 and 0.10 points. Empty cells are not missing runs: format-specific encoders cannot read the other format.</p>
+          <p>On their native formats OneField beats both single-format encoders. UniGS, which also trains on captions and rendered images, is best on 3DGS.</p>
+        </div>
+      </div>
+    </article>
+
+    <article class="res" id="segmentation">
+      <h3>Part segmentation from a single embedding</h3>
+      <p class="prose">A head that sees only the object embedding and a 3D point predicts the part at that point. OneField uses one NeRF-trained head for both of its columns, so the 3DGS column is segmented by a head that never saw a Gaussian.</p>
+      <div class="tabs" role="tablist" aria-label="Category" id="seg-cats"></div>
+      <div class="segrid" id="segrid"></div>
+      <details>
+        <summary>Per-category mIoU (%) on ShapeNetPart</summary>
+        <div class="scroll">
+          <table class="num">
+            <thead>
+              <tr><th rowspan="2">Method</th><th rowspan="2">Head trained on</th><th colspan="2">Airplane</th><th colspan="2">Car</th><th colspan="2">Chair</th><th colspan="2">Lamp</th><th colspan="2">Table</th><th colspan="2">Mean</th></tr>
+              <tr><th>NeRF</th><th>3DGS</th><th>NeRF</th><th>3DGS</th><th>NeRF</th><th>3DGS</th><th>NeRF</th><th>3DGS</th><th>NeRF</th><th>3DGS</th><th>NeRF</th><th>3DGS</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>nf2vec</td><td>NeRF</td><td>71.38</td><td>—</td><td>60.88</td><td>—</td><td>82.62</td><td>—</td><td>69.04</td><td>—</td><td>75.25</td><td>—</td><td>71.83</td><td>—</td></tr>
+              <tr><td>ShapeSplat-GMAE</td><td>3DGS</td><td>—</td><td>74.02</td><td>—</td><td><b>66.01</b></td><td>—</td><td>81.51</td><td>—</td><td>71.02</td><td>—</td><td>76.13</td><td>—</td><td>73.74</td></tr>
+              <tr><td>UniGS</td><td>3DGS</td><td>—</td><td>75.87</td><td>—</td><td>23.95</td><td>—</td><td>84.98</td><td>—</td><td>74.42</td><td>—</td><td>79.29</td><td>—</td><td>67.70</td></tr>
+              <tr class="ours"><td>OneField</td><td>NeRF</td><td><b>76.95</b></td><td>77.11</td><td><b>62.00</b></td><td>62.07</td><td><b>86.82</b></td><td>87.11</td><td>74.45</td><td>74.50</td><td><b>79.16</b></td><td><b>79.30</b></td><td><b>75.88</b></td><td>76.02</td></tr>
+              <tr class="ours"><td>OneField</td><td>3DGS</td><td>76.39</td><td><b>77.31</b></td><td>61.85</td><td>62.62</td><td>86.64</td><td><b>87.41</b></td><td><b>74.72</b></td><td><b>74.90</b></td><td>78.74</td><td>79.04</td><td>75.67</td><td><b>76.26</b></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </details>
+    </article>
+
+    <article class="res" id="language">
+      <h3>Captioning and QA with a language model</h3>
+      <p class="prose">An MLP projects the frozen embedding into one Llama-2-7B token. Train the projector on NeRF embeddings and test it on 3DGS, or the reverse: the sentence similarity to the reference moves by at most 0.63 SBERT points.</p>
+      <div class="scroll">
+        <table class="num lang">
+          <thead>
+            <tr><th rowspan="2">Method</th><th rowspan="2">Trained on</th><th rowspan="2">Tested on</th><th colspan="2">Brief description</th><th colspan="2">Detailed description</th><th colspan="2">Single-round QA</th></tr>
+            <tr><th>SBERT</th><th>SimCSE</th><th>SBERT</th><th>SimCSE</th><th>SBERT</th><th>SimCSE</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>nf2vec</td><td>NeRF</td><td>NeRF</td><td>75.96</td><td>77.20</td><td>78.77</td><td>81.00</td><td>81.96</td><td>82.43</td></tr>
+            <tr class="ours"><td>OneField</td><td>NeRF</td><td>NeRF</td><td>77.93</td><td>79.03</td><td>79.74</td><td>81.75</td><td>82.51</td><td>83.08</td></tr>
+            <tr class="ours"><td>OneField</td><td>NeRF</td><td class="x">3DGS</td><td>77.96</td><td>79.14</td><td>79.84</td><td>81.94</td><td>82.53</td><td>83.13</td></tr>
+            <tr class="gap"><td>ShapeSplat-GMAE</td><td>3DGS</td><td>3DGS</td><td>76.09</td><td>77.11</td><td>78.45</td><td>80.37</td><td>82.48</td><td>82.98</td></tr>
+            <tr><td>UniGS</td><td>3DGS</td><td>3DGS</td><td><b>80.62</b></td><td><b>81.62</b></td><td><b>82.16</b></td><td><b>84.16</b></td><td><b>82.96</b></td><td><b>83.49</b></td></tr>
+            <tr class="ours"><td>OneField</td><td>3DGS</td><td class="x">NeRF</td><td>77.51</td><td>78.59</td><td>79.57</td><td>81.66</td><td>82.51</td><td>83.09</td></tr>
+            <tr class="ours"><td>OneField</td><td>3DGS</td><td>3DGS</td><td>77.95</td><td>79.09</td><td>80.20</td><td>82.17</td><td>82.55</td><td>83.14</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="cap">Cosine similarity (%) between generated and reference text. UniGS is pre-trained with language supervision; OneField and the other encoders see text only when the projector and language model are trained.</p>
+    </article>
+
+    <article class="res" id="space">
+      <h3>The measured embedding space</h3>
+      <div class="split">
+        <figure>
+          <img src="static/images/tsne.webp" alt="t-SNE of OneField embeddings on the ShapeNet test split, coloured by 13 classes; NeRF and 3DGS points interleave, and a zoomed region shows the two formats of each object at the same location." width="785" height="623" loading="lazy">
+        </figure>
+        <div class="prose">
+          <p>t-SNE of OneField embeddings for the ShapeNet test split. Classes form distinct clusters, and inside each cluster the two formats are interleaved rather than side by side.</p>
+          <p>The zoom shows the NeRF and the 3DGS of the same object mapping to virtually the same point.</p>
+        </div>
+      </div>
+    </article>
+  </div>
+</section>
+
+<section class="sec" id="dataset">
+  <h2>Dataset</h2>
+  <div>
+    <div class="split">
+      <div class="prose">
+        <p>The first paired dataset of NeRFs and 3DGS. For every object from ShapeNet and Objaverse, the NeRF and the 3DGS are fitted to the same 36 rendered views, so the two formats carry the same evidence and differ only in parameterization.</p>
+        <p>Each 3DGS is fitted for 30,000 steps from 5,000 points sampled on the mesh. Refitting the two formats on disjoint halves of the views leaves their embeddings just as close, so the alignment comes from the object, not from shared pixels.</p>
+        <!-- TODO(links): dataset download URL, or remove this paragraph -->
+        <p><a class="btn ghost" href="https://github.com/ORG/onefield#dataset">Get the dataset</a></p>
+      </div>
+      <dl class="counts">
+        <div><dt>Training</dt><dd>294,084</dd></div>
+        <div><dt>Validation</dt><dd>4,675</dd></div>
+        <div><dt>Test</dt><dd>3,958</dd></div>
+        <div><dt>Views per object</dt><dd>36</dd></div>
+      </dl>
+    </div>
+  </div>
+</section>
+
+<section class="sec" id="citation">
+  <h2>Citation</h2>
+  <div>
+    <div class="bib">
+      <button type="button" class="btn sm ghost" id="copy-bib">Copy</button>
+      <!-- TODO(authors): fill in author list (Last, First and ...) and arXiv id if desired -->
+<pre id="bibtex"><code>@inproceedings{onefield2027,
+  title     = {OneField: A Shared Embedding Space for NeRFs and 3D Gaussian Splatting},
+  author    = {Author, First and Author, Second and Author, Third and Author, Fourth},
+  booktitle = {International Conference on Learning Representations (ICLR)},
+  year      = {2027}
+}</code></pre>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<footer>
+  <div>
+    <!-- TODO(ack): acknowledgements / funding, if any -->
+    <p>OneField builds on <a href="https://arxiv.org/abs/2312.13277">nf2vec</a> and the NeRF–language datasets of <a href="https://arxiv.org/abs/2504.13995">LLaNA</a>. 3DGS from <a href="https://repo-sam.inria.fr/fungraph/3d-gaussian-splatting/">Kerbl et al.</a></p>
+    <p>Page source in the <a href="https://github.com/ORG/onefield">project repository</a>.</p>
+  </div>
+</footer>
+
+<script src="static/js/main.js"></script>
+</body>
+</html>
